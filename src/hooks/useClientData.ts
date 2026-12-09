@@ -24,9 +24,10 @@ export function useClientProfile() {
 // type matches the backend's fixed allow-list in photo-url.js — "profile"
 // (default), "governmentId", or "selfieWithId". Anything else is rejected
 // server-side, not just here.
-export function useClientPhotoUrl(type: "profile" | "governmentId" | "selfieWithId" = "profile") {
+export function useClientPhotoUrl(type: "profile" | "governmentId" | "selfieWithId" = "profile", enabled = true) {
   return useQuery({
     queryKey: ["client-photo-url", type],
+    enabled,
     queryFn: async () => {
       const { data } = await api.get<{ success: boolean; url: string | null }>("/clients/photo-url", { params: { type } });
       return data.url;
@@ -114,4 +115,48 @@ export function useGuarantor() {
 export function getCurrentLoan(loans: Loan[] | undefined): Loan | undefined {
   if (!loans?.length) return undefined;
   return loans.find((l) => l.status === "active" || l.status === "pending");
+}
+
+// MCBU is one running balance that follows the client from loan to loan
+// (carried over on a re-loan, and paid out in full only when the client
+// offsets/closes). Between loans the balance still sits on the most recent
+// completed loan, so savings must not disappear just because nothing is
+// active. A "closed" (offset) loan has already been withdrawn, so it is
+// never used as the source of a balance.
+export function getSavingsLoan(loans: Loan[] | undefined): Loan | undefined {
+  if (!loans?.length) return undefined;
+  return getCurrentLoan(loans) ?? loans.find((l) => l.status === "completed");
+}
+
+// Payment record on the current loan. noOfPayments counts payments actually
+// made on this loan and mispayment counts missed payments on it; both reset
+// on a re-loan. So the share paid is made / (made + missed).
+export function getPaymentRecord(loan: Loan | undefined) {
+  const made = loan?.noOfPayments ?? 0;
+  const missed = loan?.mispayment ?? 0;
+  const total = made + missed;
+  return { made, missed, percentPaid: total > 0 ? (made / total) * 100 : null };
+}
+
+export interface SavingsRules {
+  minRetain: number; // 0 = no minimum balance to keep
+  isGroupLeader: boolean;
+  occurence: "daily" | "weekly";
+}
+
+// Read-only rules from the LMS (transactionSettings). Resolves to null if the
+// endpoint isn't available yet, so the Savings screen falls back to general text.
+export function useSavingsRules() {
+  return useQuery({
+    queryKey: ["savings-rules"],
+    queryFn: async (): Promise<SavingsRules | null> => {
+      try {
+        const { data } = await api.get<ApiResponse<SavingsRules>>("/settings/savings-rules");
+        return data.data ?? null;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 10 * 60 * 1000,
+  });
 }

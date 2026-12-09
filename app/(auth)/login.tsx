@@ -2,10 +2,11 @@ import { ErrorBanner } from "@/components/StatusViews";
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/services/api";
 import { loginWithPassword } from "@/services/auth-service";
-import { setLastIdentifier } from "@/services/auth-storage";
+import { getLastIdentifier, setLastIdentifier } from "@/services/auth-storage";
 import { router } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 // Password is the ONLY login method right now — SMS OTP is not being
 // enabled for the foreseeable future, so there's no functional fallback to
@@ -27,6 +28,16 @@ export default function LoginScreen() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lockedMessage, setLockedMessage] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
+
+  // Saves typing for clients who log in often — the last ID/number used on
+  // this phone is remembered (the password never is).
+  useEffect(() => {
+    getLastIdentifier().then((last) => {
+      if (last) setIdentifier((current) => current || last);
+    });
+  }, []);
 
   async function handleLogin() {
     setError(null);
@@ -74,55 +85,82 @@ export default function LoginScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       className="flex-1 bg-white"
     >
-      <View className="flex-1 justify-center px-6">
-        <View className="items-center mb-8">
-          <Image
-            source={require("../../assets/images/logo.png")}
-            style={{ width: 96, height: 96 }}
-            resizeMode="contain"
-          />
-        </View>
-
-        <Text className="text-2xl font-bold text-gray-900 mb-2">Welcome back</Text>
-        <Text className="text-gray-500 mb-8">Log in with your ID/phone number and password.</Text>
-
-        <Text className="text-sm font-medium text-gray-700 mb-1">Phone number or Government ID</Text>
-        <TextInput
-          value={identifier}
-          onChangeText={setIdentifier}
-          placeholder="09XX XXX XXXX or ID number"
-          autoCapitalize="none"
-          className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-4"
-        />
-
-        <Text className="text-sm font-medium text-gray-700 mb-1">Password</Text>
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Password"
-          secureTextEntry
-          className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-2"
-        />
-
-        {error && <ErrorBanner message={error} />}
-        {lockedMessage && (
-          <View className="mt-2 p-4 rounded-xl bg-amber-50 border border-warning">
-            <Text className="text-warning">{lockedMessage}</Text>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
+        <View className="px-6 py-8">
+          <View className="items-center mb-8">
+            <Image
+              source={require("../../assets/images/logo.png")}
+              style={{ width: 112, height: 112 }}
+              resizeMode="contain"
+            />
           </View>
-        )}
 
-        <Pressable
-          onPress={handleLogin}
-          disabled={isLoggingIn}
-          className="bg-brand-500 rounded-xl py-4 items-center mt-6 disabled:opacity-60"
-        >
-          {isLoggingIn ? <ActivityIndicator color="white" /> : <Text className="text-white font-semibold text-base">Log In</Text>}
-        </Pressable>
+          <Text className="text-3xl font-bold text-gray-900 mb-2">Welcome back</Text>
+          <Text className="text-gray-700 text-lg mb-8 leading-7">Log in with your phone number or ID, and your password.</Text>
 
-        <Text className="text-gray-400 text-sm text-center mt-6">
-          New client, or don't have a password yet?{"\n"}Please visit your branch to activate mobile access.
-        </Text>
-      </View>
+          <Text className="text-base font-semibold text-gray-800 mb-2">Phone number or Government ID</Text>
+          <TextInput
+            value={identifier}
+            onChangeText={setIdentifier}
+            placeholder="09XX XXX XXXX or ID number"
+            placeholderTextColor="#6b7280"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            className="border-2 border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-5"
+          />
+
+          <Text className="text-base font-semibold text-gray-800 mb-2">Password</Text>
+          <View className="flex-row items-center border-2 border-gray-300 rounded-2xl mb-2">
+            <TextInput
+              ref={passwordRef}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Password"
+              placeholderTextColor="#6b7280"
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="password"
+              textContentType="password"
+              returnKeyType="go"
+              onSubmitEditing={handleLogin}
+              className="flex-1 px-4 py-4 text-lg text-gray-900"
+            />
+            <Pressable
+              onPress={() => setShowPassword((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+              className="px-4 min-h-[52px] items-center justify-center"
+            >
+              <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={26} color="#374151" />
+            </Pressable>
+          </View>
+
+          {error && <ErrorBanner message={error} />}
+          {lockedMessage && (
+            <View className="mt-3 p-4 rounded-2xl bg-amber-50 border border-warning">
+              <Text className="text-amber-900 text-base leading-6">{lockedMessage}</Text>
+            </View>
+          )}
+
+          <Pressable
+            onPress={handleLogin}
+            disabled={isLoggingIn}
+            accessibilityRole="button"
+            className="bg-brand-500 rounded-2xl min-h-[60px] items-center justify-center mt-6 disabled:opacity-60"
+          >
+            {isLoggingIn ? <ActivityIndicator color="white" /> : <Text className="text-white font-semibold text-xl">Log in</Text>}
+          </Pressable>
+
+          <Text className="text-gray-700 text-base text-center mt-8 leading-6">
+            New client, or don't have a password yet?{"\n"}Please visit your branch to activate mobile access.
+          </Text>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

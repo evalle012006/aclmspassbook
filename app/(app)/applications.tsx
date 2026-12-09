@@ -1,13 +1,21 @@
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { EmptyState, ErrorBanner } from "@/components/StatusViews";
+import { Card, InfoTip } from "@/components/ui";
 import { useLafApplications } from "@/hooks/useClientData";
 import { getErrorMessage } from "@/services/api";
 import type { CiInvestigation, LafApplication } from "@/types/api";
+import { formatDate, peso } from "@/utils/format";
+import { Ionicons } from "@expo/vector-icons";
 import { FlatList, Text, View } from "react-native";
 
-function formatDate(value?: string) {
-  if (!value) return null;
-  return new Date(value).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
+type StepState = "done" | "current" | "waiting" | "bad";
+
+function decisionOf(inv?: CiInvestigation): "approved" | "declined" | null {
+  const d = inv?.decision?.toLowerCase();
+  if (!d) return null;
+  if (d.includes("declin") || d.includes("reject") || d.includes("den")) return "declined";
+  if (d.includes("approv")) return "approved";
+  return null;
 }
 
 export default function ApplicationsScreen() {
@@ -17,7 +25,7 @@ export default function ApplicationsScreen() {
 
   if (isLoading) return <ListSkeleton />;
   if (isError) return <ErrorBanner message={getErrorMessage(error)} onRetry={() => refetch()} />;
-  if (!applications.length) return <EmptyState message="No loan applications submitted yet." />;
+  if (!applications.length) return <EmptyState message="You haven't submitted a loan application yet." />;
 
   return (
     <FlatList
@@ -38,64 +46,72 @@ export default function ApplicationsScreen() {
 }
 
 function ApplicationCard({ application, investigation }: { application: LafApplication; investigation?: CiInvestigation }) {
+  const decision = decisionOf(investigation);
+  const reviewState: StepState = decision ? "done" : investigation ? "current" : "waiting";
+  const decisionState: StepState = decision === "declined" ? "bad" : decision === "approved" ? "done" : "waiting";
+
+  const next =
+    decision === "approved"
+      ? "Your application was approved. Your Loan Officer will tell you the next steps."
+      : decision === "declined"
+      ? "Your application was not approved. Please talk to your Loan Officer or Branch Manager if you have questions."
+      : investigation
+      ? "Our officer is reviewing your application. They may visit or call you."
+      : "We received your application. An officer will contact you to review it.";
+
   return (
-    <View className="bg-white rounded-2xl p-4 shadow-sm">
-      <Text className="text-gray-900 font-semibold text-base capitalize">{application.status}</Text>
-      {application.loanPurpose && <Text className="text-gray-500 text-sm mt-1">{application.loanPurpose}</Text>}
-      {application.submittedAt && (
-        <Text className="text-gray-400 text-xs mt-2">Submitted {formatDate(application.submittedAt)}</Text>
+    <Card>
+      <Text className="text-gray-900 text-xl font-bold">Loan application</Text>
+      {application.loanAmount != null && (
+        <Text className="text-gray-900 text-3xl font-bold mt-1">{peso(application.loanAmount)}</Text>
       )}
+      {application.loanPurpose && <Text className="text-gray-700 text-base mt-1">For: {application.loanPurpose}</Text>}
 
-      {investigation && (
-        <View className="mt-3 pt-3 border-t border-gray-100">
-          <Text className="text-gray-700 text-xs font-semibold uppercase tracking-wide mb-2">
-            Credit Investigation
-          </Text>
+      <View className="mt-5 gap-4">
+        <Step state="done" title="Application submitted" detail={application.submittedAt ? formatDate(application.submittedAt) : undefined} />
+        <Step
+          state={reviewState}
+          title="Review and interview"
+          detail={investigation?.investigatedAt ? formatDate(investigation.investigatedAt) : undefined}
+        />
+        <Step
+          state={decisionState}
+          title={decision === "approved" ? "Approved" : decision === "declined" ? "Not approved" : "Decision"}
+          detail={decision === "declined" ? investigation?.declineReason : undefined}
+          last
+        />
+      </View>
 
-          {investigation.ciReferenceCode && (
-            <Text className="text-gray-400 text-xs font-mono mb-2">Ref: {investigation.ciReferenceCode}</Text>
-          )}
+      <View className="mt-5 p-4 rounded-2xl bg-brand-50">
+        <Text className="text-gray-900 text-base leading-6">{next}</Text>
+      </View>
 
-          {investigation.decision && (
-            <Row label="Decision" value={investigation.decision} capitalize />
-          )}
-          {investigation.decision?.toLowerCase() === "declined" && investigation.declineReason && (
-            <Text className="text-danger text-xs mt-1">{investigation.declineReason}</Text>
-          )}
-          <View className="flex-row gap-4 mt-1">
-            {investigation.businessVerified != null && (
-              <VerifiedPill label="Business" verified={investigation.businessVerified} />
-            )}
-            {investigation.addressVerified != null && (
-              <VerifiedPill label="Address" verified={investigation.addressVerified} />
-            )}
-          </View>
-          {investigation.investigatedAt && (
-            <Text className="text-gray-400 text-xs mt-2">
-              Investigated {formatDate(investigation.investigatedAt)}
-            </Text>
-          )}
-        </View>
+      <View className="mt-2">
+        <InfoTip term="ci" />
+      </View>
+
+      {!!investigation?.ciReferenceCode && (
+        <Text className="text-gray-600 text-sm mt-1">Reference: {investigation.ciReferenceCode}</Text>
       )}
-    </View>
+    </Card>
   );
 }
 
-function Row({ label, value, capitalize }: { label: string; value: string; capitalize?: boolean }) {
+function Step({ state, title, detail, last }: { state: StepState; title: string; detail?: string; last?: boolean }) {
+  const icon =
+    state === "done" ? "checkmark-circle" : state === "bad" ? "close-circle" : state === "current" ? "time" : "ellipse-outline";
+  const color = state === "done" ? "#16a34a" : state === "bad" ? "#dc2626" : state === "current" ? "#d97706" : "#9ca3af";
   return (
-    <View className="flex-row justify-between">
-      <Text className="text-gray-500 text-sm">{label}</Text>
-      <Text className={`text-gray-900 text-sm font-medium ${capitalize ? "capitalize" : ""}`}>{value}</Text>
-    </View>
-  );
-}
-
-function VerifiedPill({ label, verified }: { label: string; verified: boolean }) {
-  return (
-    <View className={`px-2 py-0.5 rounded-full ${verified ? "bg-green-50" : "bg-gray-100"}`}>
-      <Text className={`text-[11px] font-medium ${verified ? "text-success" : "text-gray-400"}`}>
-        {label} {verified ? "verified" : "unverified"}
-      </Text>
+    <View className="flex-row gap-3">
+      <View className="items-center">
+        <Ionicons name={icon} size={30} color={color} />
+        {!last && <View className="w-0.5 flex-1 bg-gray-200 mt-1" />}
+      </View>
+      <View className="flex-1 pb-2">
+        <Text className={`text-lg ${state === "waiting" ? "text-gray-600" : "text-gray-900 font-semibold"}`}>{title}</Text>
+        {!!detail && <Text className="text-gray-700 text-base">{detail}</Text>}
+        {state === "current" && <Text className="text-amber-800 text-base font-medium">In progress</Text>}
+      </View>
     </View>
   );
 }

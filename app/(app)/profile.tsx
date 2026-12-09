@@ -1,23 +1,30 @@
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { EmptyState, ErrorBanner } from "@/components/StatusViews";
+import { BigButton, Card, Pill } from "@/components/ui";
 import { useClientPhotoUrl, useClientProfile, useClientPrograms } from "@/hooks/useClientData";
 import { getErrorMessage } from "@/services/api";
 import { getBiometricPreference, setBiometricPreference } from "@/services/auth-storage";
 import { isBiometricAvailable, promptBiometric } from "@/services/biometric-service";
 import type { ClientProgram } from "@/types/api";
+import { formatDate, maskId } from "@/utils/format";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Alert, Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 
 export default function AccountProfileScreen() {
   const { data: profile, isLoading, isError, error, refetch } = useClientProfile();
   const { data: photoUrl } = useClientPhotoUrl("profile");
-  const { data: govIdPhotoUrl } = useClientPhotoUrl("governmentId");
-  const { data: selfiePhotoUrl } = useClientPhotoUrl("selfieWithId");
-  const { data: programs } = useClientPrograms();
+  const { data: programs, refetch: refetchPrograms } = useClientPrograms();
 
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnabled, setBiometricEnabledState] = useState(true);
+  // Government ID number and photos stay hidden until the client asks to see
+  // them (and passes the phone's biometric check when one is set up), so
+  // nothing sensitive is on screen for someone looking over a shoulder.
+  const [showId, setShowId] = useState(false);
+  const { data: govIdPhotoUrl } = useClientPhotoUrl("governmentId", showId);
+  const { data: selfiePhotoUrl } = useClientPhotoUrl("selfieWithId", showId);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -27,18 +34,31 @@ export default function AccountProfileScreen() {
     })();
   }, []);
 
+  async function onRefresh() {
+    setRefreshing(true);
+    await Promise.all([refetch(), refetchPrograms()]);
+    setRefreshing(false);
+  }
+
   async function handleToggleBiometric(value: boolean) {
-    if (value) {
-      // Same reasoning as setup-biometric.tsx: confirm biometrics actually
-      // work on this device before persisting the preference, rather than
-      // just saving a boolean and hoping.
-      const success = await promptBiometric("Confirm to enable biometric lock");
-      if (!success) return; // leave the switch off, don't save the preference
-    } else {
-      Alert.alert("Biometric lock off", "Anyone with your phone unlocked can open AmberCash without Face ID or fingerprint.");
-    }
+    // Turning the lock ON or OFF both need proof it's the phone's owner —
+    // otherwise anyone holding an unlocked phone could just switch it off.
+    const success = await promptBiometric(value ? "Confirm to turn on the lock" : "Confirm to turn off the lock");
+    if (!success) return; // leave the switch where it was
     setBiometricEnabledState(value);
     await setBiometricPreference(value);
+  }
+
+  async function handleRevealId() {
+    if (showId) {
+      setShowId(false);
+      return;
+    }
+    if (biometricSupported) {
+      const ok = await promptBiometric("Confirm to show your ID details");
+      if (!ok) return;
+    }
+    setShowId(true);
   }
 
   if (isLoading) return <ListSkeleton rows={3} />;
@@ -51,160 +71,156 @@ export default function AccountProfileScreen() {
     .join("")
     .toUpperCase();
 
-  const fullAddress = [
-    profile?.addressStreetNo,
-    profile?.addressBarangayDistrict,
-    profile?.addressMunicipalityCity,
-    profile?.addressProvince,
-    profile?.addressZipCode,
-  ]
-    .filter(Boolean)
-    .join(", ") || profile?.address;
+  const fullAddress =
+    [
+      profile?.addressStreetNo,
+      profile?.addressBarangayDistrict,
+      profile?.addressMunicipalityCity,
+      profile?.addressProvince,
+      profile?.addressZipCode,
+    ]
+      .filter(Boolean)
+      .join(", ") || profile?.address;
 
   return (
-    <ScrollView className="flex-1 bg-gray-50">
+    <ScrollView className="flex-1 bg-gray-50" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       <View className="items-center pt-8 pb-6 bg-white">
         {photoUrl ? (
-          <Image source={{ uri: photoUrl }} style={{ width: 88, height: 88, borderRadius: 44 }} />
+          <Image source={{ uri: photoUrl }} style={{ width: 104, height: 104, borderRadius: 52 }} />
         ) : (
-          <View className="w-22 h-22 rounded-full bg-brand-50 items-center justify-center" style={{ width: 88, height: 88, borderRadius: 44 }}>
-            <Text className="text-brand-700 text-2xl font-semibold">{initials}</Text>
+          <View className="bg-brand-50 items-center justify-center" style={{ width: 104, height: 104, borderRadius: 52 }}>
+            <Text className="text-brand-700 text-3xl font-semibold">{initials}</Text>
           </View>
         )}
-        <Text className="text-gray-900 text-lg font-bold mt-3">{profile?.fullName}</Text>
+        <Text className="text-gray-900 text-2xl font-bold mt-3 text-center px-4">{profile?.fullName}</Text>
         {!!profile?.groupLeader && (
-          <View className="bg-brand-50 px-2 py-0.5 rounded-full mt-1">
-            <Text className="text-brand-700 text-[11px] font-semibold uppercase tracking-wide">Group Leader</Text>
+          <View className="mt-2">
+            <Pill label="Group Leader" tone="neutral" />
           </View>
         )}
       </View>
 
-      <View className="px-6 pt-4 gap-4">
-        {/* Personal details */}
-        <Section title="Personal Details">
+      <View className="px-4 pt-4 gap-4 pb-8">
+        <Card className="gap-4">
+          <Text className="text-gray-900 text-xl font-bold">My Details</Text>
           <Row label="Contact number" value={profile?.contactNumber} />
           <Row label="Address" value={fullAddress} />
           <Row label="Branch" value={profile?.branchName} />
           <Row label="Group" value={profile?.groupName} />
-          <Row
-            label="Member since"
-            value={profile?.dateAdded ? new Date(profile.dateAdded).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }) : undefined}
-          />
-          <Row label="Status" value={profile?.status} capitalize />
-          <View className="flex-row justify-between items-center">
-            <Text className="text-gray-500">Standing</Text>
-            <View className={`px-2 py-0.5 rounded-full ${profile?.delinquent ? "bg-red-50" : "bg-green-50"}`}>
-              <Text className={`text-xs font-semibold ${profile?.delinquent ? "text-danger" : "text-success"}`}>
-                {profile?.delinquent ? "Delinquent" : "Good Standing"}
-              </Text>
-            </View>
+          <Row label="Member since" value={profile?.dateAdded ? formatDate(profile.dateAdded, "long") : undefined} />
+          <View className="gap-1">
+            <Text className="text-gray-600 text-base">Account</Text>
+            {profile?.delinquent ? (
+              <Text className="text-gray-900 text-base font-semibold">Needs attention. Please talk to your Loan Officer.</Text>
+            ) : (
+              <Pill label="Good standing" tone="good" />
+            )}
           </View>
-        </Section>
+        </Card>
 
-        {/* Security — always shown for Change Password; biometric toggle
-            only shown when the device actually has usable hardware. */}
-        <Section title="Security">
+        <Card className="gap-4">
+          <Text className="text-gray-900 text-xl font-bold">Security</Text>
           {biometricSupported && (
-            <View className="flex-row justify-between items-center pb-4 mb-4 border-b border-gray-100">
+            <View className="flex-row justify-between items-center pb-4 border-b border-gray-100">
               <View className="flex-1 pr-4">
-                <Text className="text-gray-900">Biometric Lock</Text>
-                <Text className="text-gray-400 text-xs mt-0.5">
-                  Require Face ID or fingerprint when reopening the app
-                </Text>
+                <Text className="text-gray-900 text-lg font-semibold">Fingerprint / Face lock</Text>
+                <Text className="text-gray-700 text-base mt-1">Ask for your fingerprint or face when you open the app</Text>
               </View>
               <Switch value={biometricEnabled} onValueChange={handleToggleBiometric} />
             </View>
           )}
           <Pressable
             onPress={() => router.push("/(app)/change-password")}
-            className="flex-row justify-between items-center"
+            accessibilityRole="button"
+            className="flex-row justify-between items-center min-h-[48px]"
           >
-            <Text className="text-gray-900">Change Password</Text>
-            <Text className="text-brand-600 text-sm">Set / Update →</Text>
+            <Text className="text-gray-900 text-lg font-semibold">Change password</Text>
+            <Text className="text-brand-600 text-base font-semibold">Open →</Text>
           </Pressable>
-        </Section>
+        </Card>
 
-        {/* Government ID */}
-        <Section title="Government ID">
-          <Row label="Type" value={profile?.governmentIdType} capitalize />
-          <Row label="Number" value={profile?.governmentIdNumber} />
-          {(govIdPhotoUrl || selfiePhotoUrl) && (
-            <View className="flex-row gap-3 mt-2">
-              {govIdPhotoUrl && (
-                <View className="flex-1">
-                  <Text className="text-gray-400 text-xs mb-1">ID Photo</Text>
-                  <Image source={{ uri: govIdPhotoUrl }} style={{ width: "100%", height: 120, borderRadius: 8 }} resizeMode="cover" />
+        <Card className="gap-4">
+          <Text className="text-gray-900 text-xl font-bold">Government ID</Text>
+          {profile?.governmentIdType || profile?.governmentIdNumber ? (
+            <>
+              <Row label="Type" value={profile?.governmentIdType} capitalize />
+              <Row
+                label="Number"
+                value={showId ? profile?.governmentIdNumber : maskId(profile?.governmentIdNumber)}
+              />
+              <BigButton
+                label={showId ? "Hide ID details" : "Show ID details"}
+                icon={showId ? "eye-off-outline" : "eye-outline"}
+                variant="secondary"
+                onPress={handleRevealId}
+              />
+              {showId && (govIdPhotoUrl || selfiePhotoUrl) && (
+                <View className="gap-3">
+                  {govIdPhotoUrl && (
+                    <View>
+                      <Text className="text-gray-700 text-base mb-1">ID photo</Text>
+                      <Image source={{ uri: govIdPhotoUrl }} style={{ width: "100%", height: 180, borderRadius: 12 }} resizeMode="cover" />
+                    </View>
+                  )}
+                  {selfiePhotoUrl && (
+                    <View>
+                      <Text className="text-gray-700 text-base mb-1">Selfie with ID</Text>
+                      <Image source={{ uri: selfiePhotoUrl }} style={{ width: "100%", height: 180, borderRadius: 12 }} resizeMode="cover" />
+                    </View>
+                  )}
                 </View>
               )}
-              {selfiePhotoUrl && (
-                <View className="flex-1">
-                  <Text className="text-gray-400 text-xs mb-1">Selfie with ID</Text>
-                  <Image source={{ uri: selfiePhotoUrl }} style={{ width: "100%", height: 120, borderRadius: 8 }} resizeMode="cover" />
-                </View>
-              )}
-            </View>
+            </>
+          ) : (
+            <Text className="text-gray-700 text-base">No government ID on file.</Text>
           )}
-          {!profile?.governmentIdType && !govIdPhotoUrl && (
-            <Text className="text-gray-400 text-xs mt-1">No government ID on file.</Text>
-          )}
-        </Section>
+        </Card>
 
-        {/* Programs */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-gray-900 font-semibold mb-3">Programs</Text>
+        <Card>
+          <Text className="text-gray-900 text-xl font-bold mb-3">Programs</Text>
           {!programs?.length ? (
-            <EmptyState message="Not enrolled in any programs yet." />
+            <EmptyState message="You are not enrolled in any programs yet." />
           ) : (
             <View className="gap-3">
-              {programs.map((p) => <ProgramCard key={p._id} program={p} />)}
+              {programs.map((p) => (
+                <ProgramCard key={p._id} program={p} />
+              ))}
             </View>
           )}
-        </View>
+        </Card>
       </View>
-
-      <View style={{ height: 32 }} />
     </ScrollView>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View className="bg-white rounded-2xl p-5 shadow-sm gap-3">
-      <Text className="text-gray-900 font-semibold">{title}</Text>
-      {children}
-    </View>
   );
 }
 
 function Row({ label, value, capitalize }: { label: string; value?: string | null; capitalize?: boolean }) {
   if (!value) return null;
   return (
-    <View className="flex-row justify-between gap-4">
-      <Text className="text-gray-500">{label}</Text>
-      <Text className={`text-gray-900 font-medium flex-1 text-right ${capitalize ? "capitalize" : ""}`} numberOfLines={2}>
-        {value}
-      </Text>
+    <View className="gap-1">
+      <Text className="text-gray-600 text-base">{label}</Text>
+      <Text className={`text-gray-900 text-lg font-medium ${capitalize ? "capitalize" : ""}`}>{value}</Text>
     </View>
   );
 }
 
 function ProgramCard({ program }: { program: ClientProgram }) {
   return (
-    <View className="flex-row gap-3 border border-gray-100 rounded-xl p-3">
+    <View className="flex-row gap-3 border border-gray-200 rounded-2xl p-3">
       {program.pictureUrl ? (
-        <Image source={{ uri: program.pictureUrl }} style={{ width: 56, height: 56, borderRadius: 8 }} resizeMode="cover" />
+        <Image source={{ uri: program.pictureUrl }} style={{ width: 64, height: 64, borderRadius: 12 }} resizeMode="cover" />
       ) : (
-        <View className="w-14 h-14 rounded-lg bg-gray-50" />
+        <View className="w-16 h-16 rounded-xl bg-gray-100" />
       )}
       <View className="flex-1">
-        <Text className="text-gray-900 font-medium capitalize">{program.program_type}</Text>
-        {program.scholar_name && <Text className="text-gray-500 text-sm">{program.scholar_name}</Text>}
+        <Text className="text-gray-900 text-lg font-semibold capitalize">{program.program_type}</Text>
+        {program.scholar_name && <Text className="text-gray-700 text-base">{program.scholar_name}</Text>}
         {program.school_name && (
-          <Text className="text-gray-400 text-xs mt-0.5">
-            {program.school_name}{program.year_level ? ` · ${program.year_level}` : ""}
+          <Text className="text-gray-700 text-base">
+            {program.school_name}
+            {program.year_level ? ` · ${program.year_level}` : ""}
           </Text>
         )}
-        {program.status && <Text className="text-gray-400 text-xs mt-0.5 capitalize">{program.status}</Text>}
+        {program.status && <Text className="text-gray-700 text-base capitalize">{program.status}</Text>}
       </View>
     </View>
   );

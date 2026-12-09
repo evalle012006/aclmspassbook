@@ -130,7 +130,7 @@ export default function VerifyOtpScreen() {
           onPress={() => setCode(debugCode)}
           className="bg-amber-50 border border-warning rounded-xl px-4 py-3 mb-4"
         >
-          <Text className="text-warning text-xs font-semibold uppercase tracking-wide mb-1">
+          <Text className="text-warning text-sm font-semibold uppercase tracking-wide mb-1">
             Debug mode — SMS not actually sent
           </Text>
           <Text className="text-gray-900">
@@ -150,7 +150,7 @@ export default function VerifyOtpScreen() {
       </Pressable>
 
       <Pressable onPress={handleResend} disabled={isResending || isActive} className="items-center mt-5">
-        <Text className={isActive ? "text-gray-400 font-medium" : "text-brand-600 font-medium"}>
+        <Text className={isActive ? "text-gray-600 font-medium" : "text-brand-600 font-medium"}>
           {isResending
             ? "Resending…"
             : isActive

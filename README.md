@@ -13,6 +13,40 @@ Hasura/GraphQL directly. See that repo's mobile-related files under
 `src/pages/api/mobile/`, `src/lib/mobile-graph.fields.js`, and
 `src/services/client-*` for the server side of everything described here.
 
+## Current navigation and design rules (Dec 2026 redesign)
+
+Most clients are in their 40s to 70s on low-end Android phones, so every screen
+follows these rules: body text 16 pt or larger, secondary text no lighter than
+`gray-600`, touch targets 48 dp or more, one main job per screen, words next to
+every icon. Shared pieces live in `src/components/ui.tsx`; formatting helpers in
+`src/utils/format.ts`; plain-language explanations of MCBU, CSF, LAF and CI in
+`src/utils/glossary.ts` (the Filipino lines there are drafts pending branch review).
+
+**Login is password only.** The OTP screens and endpoints are kept in place but not
+used (see the comment at the top of `app/(auth)/login.tsx`); ignore the OTP bullets
+under "Auth" below unless SMS is turned on.
+
+Tabs: **Home**, **Loans**, **Savings**, **More**. QR, Loan Application, Profile and
+Change Password are reached from Home or More and have a Back button.
+
+- **Home** is "Today first": payment amount, whether a payment is recorded today
+  (daily loans), loan progress (`noOfPayments` of `loanTerms`) and expected end date,
+  Show my QR, and savings.
+- **Savings** replaces the old Withdrawals tab: MCBU balance, a "Can I withdraw?"
+  explanation from `GET /api/mobile/settings/savings-rules` (reads the retain balance
+  from `transactionSettings`; the app falls back to general text if the endpoint
+  is missing), CSF only while a group leader still has a CSF balance (CSF is being
+  switched off branch by branch), and withdrawal history.
+- **MCBU is one running balance** that follows the client across loans (carried to
+  the next loan, paid out in full on offset). `getSavingsLoan()` therefore falls back
+  to the latest completed loan when nothing is active.
+- **Payment record:** `noOfPayments` and `mispayment` are both per loan and reset on a
+  re-loan, so progress is `noOfPayments / loanTerms` and missed payments are shown as a
+  count, not as a rate.
+- Government ID number is masked, and ID photos load only after "Show ID details"
+  (with a biometric check when the phone has one). Turning Biometric Lock on or off
+  also needs a biometric check.
+
 ## What's built
 
 **Auth**
@@ -87,9 +121,10 @@ both ID photos via signed URLs), and enrolled programs with pictures.
 - Self-registration camera/upload flow
 - No in-app way to reactivate a locked account — that's by design (staff
   does it), but worth knowing before you go looking for it
-- The bottom tab bar is at 6 items (Home, Loans, Withdrawals, Applications,
-  My QR, Profile) — genuinely crowded on a phone-width screen; worth
-  revisiting whether QR and/or Profile belong behind a header icon instead
+- Not yet built (needs backend work): push notifications, payment receipt / statement
+  sharing, "report a payment issue", loan officer and branch contact (LMS data is not
+  accurate yet), offline cache, Filipino translation of all screens, brightness boost
+  on the QR screen
 
 ## Tech stack
 

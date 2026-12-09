@@ -204,13 +204,13 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
             {isAuthenticating ? <ActivityIndicator color="white" /> : <Text className="text-white font-semibold">Log In</Text>}
           </Pressable>
           <Pressable onPress={() => setShowPasswordFallback(false)} className="items-center mb-2">
-            <Text className="text-gray-400 text-sm">Try Face ID / fingerprint again</Text>
+            <Text className="text-gray-600 text-sm">Try Face ID / fingerprint again</Text>
           </Pressable>
         </View>
       )}
 
       <Pressable onPress={() => signOut()}>
-        <Text className="text-gray-400 text-sm">Not you? Sign out</Text>
+        <Text className="text-gray-600 text-sm">Not you? Sign out</Text>
       </Pressable>
     </View>
   );

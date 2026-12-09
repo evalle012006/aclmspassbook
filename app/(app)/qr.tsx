@@ -76,28 +76,28 @@ export default function QrScreen() {
 
   return (
     <View className="flex-1 bg-white items-center justify-center px-6">
-      <Text className="text-gray-900 font-semibold text-lg mb-1">Your QR Code</Text>
-      <Text className="text-gray-500 text-sm mb-8 text-center">
-        Show this to your Loan Officer for payment collection
+      <Text className="text-gray-900 font-bold text-2xl mb-2">Your QR Code</Text>
+      <Text className="text-gray-700 text-lg mb-8 text-center leading-7">
+        Show this to your Loan Officer when you pay
       </Text>
 
       <View className="p-6 bg-white rounded-2xl shadow-sm border border-gray-100">
-        <QRCode value={qrValue} size={220} color="#1e293b" backgroundColor="#ffffff" getRef={(c) => (qrRef.current = c)} />
+        <QRCode value={qrValue} size={250} color="#1e293b" backgroundColor="#ffffff" getRef={(c) => (qrRef.current = c)} />
       </View>
 
-      <Text className="text-gray-400 text-xs mt-6 mb-6 text-center">{profile.fullName}</Text>
+      <Text className="text-gray-800 text-lg font-semibold mt-6 mb-6 text-center">{profile.fullName}</Text>
 
       <Pressable
         onPress={handleDownload}
         disabled={isSaving}
-        className="flex-row items-center gap-2 bg-brand-500 rounded-xl px-5 py-3 disabled:opacity-60"
+        className="flex-row items-center justify-center gap-2 bg-brand-500 rounded-2xl px-6 min-h-[56px] disabled:opacity-60"
       >
         {isSaving ? (
           <ActivityIndicator color="white" />
         ) : (
           <>
-            <Ionicons name="share-outline" size={18} color="white" />
-            <Text className="text-white font-semibold">Save / Share QR Code</Text>
+            <Ionicons name="download-outline" size={24} color="white" />
+            <Text className="text-white text-lg font-semibold">Save my QR code</Text>
           </>
         )}
       </Pressable>

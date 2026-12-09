@@ -90,7 +90,7 @@ export default function SetupBiometricScreen() {
       </Pressable>
 
       <Pressable onPress={handleSkip} className="items-center py-3">
-        <Text className="text-gray-400 font-medium">Maybe later</Text>
+        <Text className="text-gray-600 font-medium">Maybe later</Text>
       </Pressable>
     </View>
   );

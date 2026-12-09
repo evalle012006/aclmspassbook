@@ -51,7 +51,7 @@ export function CircularGauge({
         <Text className="font-bold text-gray-900" style={{ fontSize: size * 0.22 }}>
           {Math.round(clamped)}%
         </Text>
-        {label && <Text className="text-gray-400" style={{ fontSize: size * 0.09 }}>{label}</Text>}
+        {label && <Text className="text-gray-600" style={{ fontSize: size * 0.09 }}>{label}</Text>}
       </View>
     </View>
   );
