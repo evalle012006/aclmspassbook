@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/AppText";
 import Svg, { Circle } from "react-native-svg";
 
 export function CircularGauge({
@@ -51,7 +52,7 @@ export function CircularGauge({
         <Text className="font-bold text-gray-900" style={{ fontSize: size * 0.22 }}>
           {Math.round(clamped)}%
         </Text>
-        {label && <Text className="text-gray-600" style={{ fontSize: size * 0.09 }}>{label}</Text>}
+        {!!label && <Text className="text-gray-600" style={{ fontSize: size * 0.09 }}>{label}</Text>}
       </View>
     </View>
   );

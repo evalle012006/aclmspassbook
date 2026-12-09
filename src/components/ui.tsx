@@ -2,7 +2,8 @@ import { GLOSSARY, GlossaryKey } from "@/utils/glossary";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 // Shared building blocks, sized for clients in their 40s to 70s:
 // body text 16+, touch targets 48+, secondary text at least gray-600.
@@ -108,7 +109,7 @@ export function Pill({ label, tone }: { label: string; tone: "good" | "warn" | "
 }
 
 // Tabs screens hidden from the tab bar have no back arrow by default.
-export function BackButton({ fallback = "/(app)/more" as Href }: { fallback?: Href }) {
+export function BackButton({ fallback = "/(app)/(tabs)/more" as Href }: { fallback?: Href }) {
   return (
     <Pressable
       onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
@@ -146,7 +147,7 @@ export function SettingRow({
       </View>
       <View className="flex-1">
         <Text className="text-gray-900 text-lg font-semibold">{label}</Text>
-        {hint && <Text className="text-gray-600 text-base">{hint}</Text>}
+        {!!hint && <Text className="text-gray-600 text-base">{hint}</Text>}
       </View>
       <Ionicons name="chevron-forward" size={24} color="#6b7280" />
     </Pressable>

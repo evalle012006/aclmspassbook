@@ -103,3 +103,12 @@ export async function setLastIdentifier(identifier: string) {
 export async function getLastIdentifier(): Promise<string | null> {
   return getItem(LAST_IDENTIFIER_KEY);
 }
+// Small device-level settings (text size, language, "tour seen"). Not secrets,
+// and deliberately NOT cleared on sign-out: they belong to the phone, not the account.
+export async function getPreference(key: string): Promise<string | null> {
+  return getItem(`ambercash_pref_${key}`);
+}
+
+export async function setPreference(key: string, value: string) {
+  await setItem(`ambercash_pref_${key}`, value);
+}

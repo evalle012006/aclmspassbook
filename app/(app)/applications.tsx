@@ -6,7 +6,8 @@ import { getErrorMessage } from "@/services/api";
 import type { CiInvestigation, LafApplication } from "@/types/api";
 import { formatDate, peso } from "@/utils/format";
 import { Ionicons } from "@expo/vector-icons";
-import { FlatList, Text, View } from "react-native";
+import { FlatList, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 type StepState = "done" | "current" | "waiting" | "bad";
 
@@ -30,6 +31,7 @@ export default function ApplicationsScreen() {
   return (
     <FlatList
       className="flex-1 bg-gray-50"
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: 16, gap: 16 }}
       data={applications}
       keyExtractor={(item) => item._id}
@@ -65,7 +67,7 @@ function ApplicationCard({ application, investigation }: { application: LafAppli
       {application.loanAmount != null && (
         <Text className="text-gray-900 text-3xl font-bold mt-1">{peso(application.loanAmount)}</Text>
       )}
-      {application.loanPurpose && <Text className="text-gray-700 text-base mt-1">For: {application.loanPurpose}</Text>}
+      {!!application.loanPurpose && <Text className="text-gray-700 text-base mt-1">For: {application.loanPurpose}</Text>}
 
       <View className="mt-5 gap-4">
         <Step state="done" title="Application submitted" detail={application.submittedAt ? formatDate(application.submittedAt) : undefined} />

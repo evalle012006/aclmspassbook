@@ -3,7 +3,8 @@ import { isBiometricAvailable, promptBiometric } from "@/services/biometric-serv
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 export default function SetupBiometricScreen() {
   const [checking, setChecking] = useState(true);
@@ -16,7 +17,7 @@ export default function SetupBiometricScreen() {
       if (!available) {
         // Nothing to offer on a device with no enrolled Face ID/fingerprint —
         // don't show a prompt for a feature that can't work here.
-        router.replace("/(app)/home");
+        router.replace("/(app)/(tabs)/home");
         return;
       }
       setChecking(false);
@@ -38,7 +39,7 @@ export default function SetupBiometricScreen() {
         return;
       }
       await setBiometricPreference(true);
-      router.replace("/(app)/home");
+      router.replace("/(app)/(tabs)/home");
     } finally {
       setIsSaving(false);
     }
@@ -51,7 +52,7 @@ export default function SetupBiometricScreen() {
     // device genuinely has working biometric hardware. Must explicitly turn
     // it off.
     await setBiometricPreference(false);
-    router.replace("/(app)/home");
+    router.replace("/(app)/(tabs)/home");
   }
 
   if (checking) {

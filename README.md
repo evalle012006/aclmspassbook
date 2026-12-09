@@ -2,7 +2,7 @@
 
 React Native (Expo, TypeScript) client app for AmberCash loan clients — view
 profile, loans, payment history, withdrawals, LAF applications, and account
-documents. Built against Expo **SDK 57** (New Architecture only). The
+documents. Built against Expo **SDK 58** (New Architecture only). The
 project was originally scaffolded on SDK 51 and migrated later — if you're
 holding onto notes from that era, versions, Babel/Metro config, and Node
 requirements have all changed; trust this file and the actual `package.json`
@@ -128,7 +128,7 @@ both ID photos via signed URLs), and enrolled programs with pictures.
 
 ## Tech stack
 
-- Expo SDK 57 (New Architecture), Expo Router (file-based routing)
+- Expo SDK 58 (New Architecture), Expo Router (file-based routing)
 - TypeScript
 - NativeWind (Tailwind for RN) — v4, paired with Tailwind v3 syntax, **not**
   Tailwind v4's CSS-first config. Don't "upgrade" `tailwind.config.js` to
@@ -186,7 +186,7 @@ src/
 
 ## Setup
 
-1. **Node version.** SDK 57's toolchain needs Node `^22.13.0 || ^24.3.0 ||
+1. **Node version.** SDK 58's toolchain needs Node `^22.13.0 || ^24.3.0 ||
    >=26.0.0` — check `node -v` and switch via `nvm` if needed. (This is the
    opposite of SDK 51's requirement, if you're comparing against old notes
    from that scaffold.)
@@ -194,7 +194,7 @@ src/
 2. **Install dependencies:**
    ```bash
    npm install
-   npx expo install --fix   # reconciles everything against SDK 57's compatibility matrix
+   npx expo install --fix   # reconciles everything against SDK 58's compatibility matrix
    ```
 
 3. **`app.json`** needs two values under `expo.extra`, not just one:
@@ -221,7 +221,7 @@ src/
    ```bash
    npx expo start --clear
    ```
-   Scan the QR with **Expo Go** (must match SDK 57 — Expo Go on the app
+   Scan the QR with **Expo Go** (must match SDK 58 — Expo Go on the app
    stores only ever supports the current SDK, so an older Expo Go build
    pinned to a different SDK won't open this project), or press `i`/`a` for
    a simulator/emulator.
@@ -265,3 +265,12 @@ re-debugged from scratch:
   screen** — this is a bundle-time resolution, not a runtime one, so no
   try/catch or conditional logic can make it fail gracefully. The file has
   to actually exist on disk.
+## Client-experience features
+
+- **Error reporting**: `ErrorBoundary` + global handler send crashes to `POST /api/mobile/diagnostics/log` (signed-in users only). On the server, search logs for `[MOBILE_APP_ERROR]`. Sentry is the better long-term option.
+- **Update prompt**: `VersionGate` calls `GET /api/mobile/app-version`. Set `MOBILE_APP_MIN_VERSION` (blocks), `MOBILE_APP_LATEST_VERSION` (soft banner), `MOBILE_APP_ANDROID_URL`, `MOBILE_APP_IOS_URL`, `MOBILE_APP_UPDATE_MESSAGE` on the LMS. Unset = no requirement. Fails open when offline.
+- **Help**: `app/(app)/help.tsx`, content in `src/utils/faq.ts` (no branch hours; send people to their branch).
+- **Text size / language**: More tab. `PreferencesContext` stores them on the device. `src/components/AppText.tsx` is the `Text` to use everywhere (it scales NativeWind `text-*` classes). Strings live in `src/utils/i18n.ts`.
+- **Tour**: `app/(app)/welcome.tsx`, shown once from Home; replay from More.
+- **Receipts**: `src/utils/share.ts` shares plain text through the system share sheet.
+- Filipino text is a DRAFT. Have branch staff review it. Not yet translated: login, OTP, change password, profile, QR, loan application screens.

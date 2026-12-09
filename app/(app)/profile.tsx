@@ -9,7 +9,8 @@ import type { ClientProgram } from "@/types/api";
 import { formatDate, maskId } from "@/utils/format";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 export default function AccountProfileScreen() {
   const { data: profile, isLoading, isError, error, refetch } = useClientProfile();
@@ -83,7 +84,7 @@ export default function AccountProfileScreen() {
       .join(", ") || profile?.address;
 
   return (
-    <ScrollView className="flex-1 bg-gray-50" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+    <ScrollView className="flex-1 bg-gray-50" contentInsetAdjustmentBehavior="automatic" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       <View className="items-center pt-8 pb-6 bg-white">
         {photoUrl ? (
           <Image source={{ uri: photoUrl }} style={{ width: 104, height: 104, borderRadius: 52 }} />
@@ -154,15 +155,15 @@ export default function AccountProfileScreen() {
                 variant="secondary"
                 onPress={handleRevealId}
               />
-              {showId && (govIdPhotoUrl || selfiePhotoUrl) && (
+              {showId && (!!govIdPhotoUrl || !!selfiePhotoUrl) && (
                 <View className="gap-3">
-                  {govIdPhotoUrl && (
+                  {!!govIdPhotoUrl && (
                     <View>
                       <Text className="text-gray-700 text-base mb-1">ID photo</Text>
                       <Image source={{ uri: govIdPhotoUrl }} style={{ width: "100%", height: 180, borderRadius: 12 }} resizeMode="cover" />
                     </View>
                   )}
-                  {selfiePhotoUrl && (
+                  {!!selfiePhotoUrl && (
                     <View>
                       <Text className="text-gray-700 text-base mb-1">Selfie with ID</Text>
                       <Image source={{ uri: selfiePhotoUrl }} style={{ width: "100%", height: 180, borderRadius: 12 }} resizeMode="cover" />
@@ -213,14 +214,14 @@ function ProgramCard({ program }: { program: ClientProgram }) {
       )}
       <View className="flex-1">
         <Text className="text-gray-900 text-lg font-semibold capitalize">{program.program_type}</Text>
-        {program.scholar_name && <Text className="text-gray-700 text-base">{program.scholar_name}</Text>}
-        {program.school_name && (
+        {!!program.scholar_name && <Text className="text-gray-700 text-base">{program.scholar_name}</Text>}
+        {!!program.school_name && (
           <Text className="text-gray-700 text-base">
             {program.school_name}
             {program.year_level ? ` · ${program.year_level}` : ""}
           </Text>
         )}
-        {program.status && <Text className="text-gray-700 text-base capitalize">{program.status}</Text>}
+        {!!program.status && <Text className="text-gray-700 text-base capitalize">{program.status}</Text>}
       </View>
     </View>
   );

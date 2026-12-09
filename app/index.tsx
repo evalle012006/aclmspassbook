@@ -13,5 +13,5 @@ export default function Index() {
     );
   }
 
-  return <Redirect href={isSignedIn ? "/(app)/home" : "/(auth)/login"} />;
+  return <Redirect href={isSignedIn ? "/(app)/(tabs)/home" : "/(auth)/login"} />;
 }

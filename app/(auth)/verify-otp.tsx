@@ -5,7 +5,8 @@ import { getErrorMessage } from "@/services/api";
 import { requestOtp, verifyOtp } from "@/services/auth-service";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 const RESEND_COOLDOWN_SECONDS = 300; // must match RESEND_COOLDOWN_SECONDS in the backend's request-otp.js
 
@@ -41,7 +42,7 @@ export default function VerifyOtpScreen() {
 
       if (result.success && result.token && result.refreshToken && result.clientId) {
         await signIn(result.token, result.refreshToken, result.clientId);
-        router.replace("/(app)/home");
+        router.replace("/(app)/(tabs)/home");
         return;
       }
 

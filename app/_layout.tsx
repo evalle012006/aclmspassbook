@@ -1,7 +1,13 @@
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { VersionGate } from "@/components/VersionGate";
 import { AuthProvider } from "@/context/AuthContext";
+import { PreferencesProvider } from "@/context/PreferencesContext";
+import { installGlobalErrorHandler } from "@/services/diagnostics";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Slot } from "expo-router";
 import "../global.css";
+
+installGlobalErrorHandler();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,10 +20,16 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Slot />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <PreferencesProvider>
+          <AuthProvider>
+            <VersionGate>
+              <Slot />
+            </VersionGate>
+          </AuthProvider>
+        </PreferencesProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

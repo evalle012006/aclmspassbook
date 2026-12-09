@@ -3,7 +3,8 @@ import { getErrorMessage } from "@/services/api";
 import { setPassword as setPasswordRequest } from "@/services/auth-service";
 import { Stack, router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 // Reached only from login.tsx when the backend reports mustChangePassword —
 // meaning the client is still using a password staff generated for them
@@ -68,31 +69,31 @@ export default function ForceChangePasswordScreen() {
         You're using a temporary password your branch gave you. Set your own password to continue.
       </Text>
 
-      <Text className="text-sm font-medium text-gray-700 mb-1">Temporary password</Text>
+      <Text className="text-base font-semibold text-gray-800 mb-2">Temporary password</Text>
       <TextInput
         value={currentPassword}
         onChangeText={setCurrentPassword}
         placeholder="The password you just used to log in"
         secureTextEntry
-        className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-4"
+        className="border border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-4"
       />
 
-      <Text className="text-sm font-medium text-gray-700 mb-1">New password</Text>
+      <Text className="text-base font-semibold text-gray-800 mb-2">New password</Text>
       <TextInput
         value={newPassword}
         onChangeText={setNewPassword}
         placeholder="At least 6 characters"
         secureTextEntry
-        className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-4"
+        className="border border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-4"
       />
 
-      <Text className="text-sm font-medium text-gray-700 mb-1">Confirm new password</Text>
+      <Text className="text-base font-semibold text-gray-800 mb-2">Confirm new password</Text>
       <TextInput
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         placeholder="Re-enter new password"
         secureTextEntry
-        className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-2"
+        className="border border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-2"
       />
 
       {error && <ErrorBanner message={error} />}

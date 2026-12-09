@@ -3,7 +3,8 @@ import { getErrorMessage } from "@/services/api";
 import { requestOtp } from "@/services/auth-service";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 // Shown when request-otp responds DISAMBIGUATION_REQUIRED — the phone
 // number matches more than one client record (shared household numbers

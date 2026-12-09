@@ -5,7 +5,8 @@ import { getBiometricPreference, getLastIdentifier } from "@/services/auth-stora
 import { isBiometricAvailable, promptBiometric } from "@/services/biometric-service";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, AppStateStatus, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, AppStateStatus, Pressable, TextInput, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 const MAX_BIOMETRIC_ATTEMPTS_BEFORE_PASSWORD_OPTION = 3;
 
@@ -102,7 +103,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         setFallbackPassword("");
         return;
       }
-      setFallbackError(result.message ?? "Incorrect ID/phone number or password.");
+      setFallbackError(
+        result.code === "PASSWORD_LOGIN_DISABLED"
+          ? "Password login isn't available right now. Please sign out and log in with your mobile number."
+          : result.message ?? "Incorrect ID/phone number or password."
+      );
     } catch (err) {
       setFallbackError(getErrorMessage(err));
     } finally {
@@ -132,7 +137,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     if (!isSignedIn) return;
 
     const subscription = AppState.addEventListener("change", async (nextState: AppStateStatus) => {
-      const cameToForeground = appState.current.match(/inactive|background/) && nextState === "active";
+      const cameToForeground = (appState.current ?? "active").match(/inactive|background/) && nextState === "active";
       appState.current = nextState;
 
       if (cameToForeground) {

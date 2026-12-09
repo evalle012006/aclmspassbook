@@ -1,13 +1,17 @@
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { EmptyState, ErrorBanner } from "@/components/StatusViews";
-import { Card } from "@/components/ui";
+import { BigButton, Card } from "@/components/ui";
+import { usePrefs } from "@/context/PreferencesContext";
+import { receiptText, shareText, statementText } from "@/utils/share";
 import { useLoanPayments, useLoans } from "@/hooks/useClientData";
 import { getErrorMessage } from "@/services/api";
-import type { Payment } from "@/types/api";
+import type { Loan, Payment } from "@/types/api";
 import { formatDate, peso, termUnit } from "@/utils/format";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
-import { SectionList, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable, SectionList, View } from "react-native";
+import { Text } from "@/components/AppText";
 
 interface MonthSection {
   title: string;
@@ -35,6 +39,7 @@ export default function LoanPaymentsScreen() {
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const { data: payments, isLoading, isError, error, refetch, isRefetching } = useLoanPayments(loanId);
   const { data: loans } = useLoans();
+  const { t } = usePrefs();
   const loan = loans?.find((l) => l._id === loanId);
   const sections = useMemo(() => groupByMonth(payments ?? []), [payments]);
 
@@ -55,6 +60,7 @@ export default function LoanPaymentsScreen() {
           onRefresh={refetch}
           refreshing={isRefetching}
           stickySectionHeadersEnabled={false}
+          contentInsetAdjustmentBehavior="automatic"
           ListHeaderComponent={
             loan ? (
               <Card className="mb-4">
@@ -65,7 +71,7 @@ export default function LoanPaymentsScreen() {
                     <Text className="text-gray-900 text-2xl font-bold">{peso(loan.loanBalance)}</Text>
                   </View>
                   <View className="items-end">
-                    <Text className="text-gray-600 text-base">Payments made</Text>
+                    <Text className="text-gray-600 text-base">{t("pay.made")}</Text>
                     <Text className="text-gray-900 text-2xl font-bold">
                       {loan.noOfPayments ?? 0}
                       {loan.loanTerms ? ` of ${loan.loanTerms}` : ""}
@@ -74,48 +80,63 @@ export default function LoanPaymentsScreen() {
                   </View>
                 </View>
                 <View className="flex-row justify-between mt-3 pt-3 border-t border-gray-100">
-                  <Text className="text-gray-700 text-base">Missed payments: {loan.mispayment ?? 0}</Text>
-                  <Text className="text-gray-700 text-base">Times late: {loan.noPastDue ?? 0}</Text>
+                  <Text className="text-gray-700 text-base">{t("pay.missedCount", { n: loan.mispayment ?? 0 })}</Text>
+                  <Text className="text-gray-700 text-base">{t("pay.lateCount", { n: loan.noPastDue ?? 0 })}</Text>
                 </View>
+                {(payments?.length ?? 0) > 0 ? (
+                  <View className="mt-4">
+                    <BigButton variant="secondary" icon="share-outline" label={t("pay.shareStatement")} onPress={() => void shareText(statementText(payments ?? [], loan))} />
+                  </View>
+                ) : null}
               </Card>
-            ) : null
+            ) : undefined
           }
-          ListEmptyComponent={<EmptyState message="No payments have been recorded for this loan yet." />}
+          ListEmptyComponent={<EmptyState message={t("pay.empty")} />}
           renderSectionHeader={({ section }) => (
             <View className="flex-row justify-between items-end pt-4 pb-1 px-1">
               <Text className="text-gray-900 text-lg font-bold">{section.title}</Text>
-              <Text className="text-gray-700 text-base">Paid: {peso(section.total)}</Text>
+              <Text className="text-gray-700 text-base">{t("pay.paidMonth", { a: peso(section.total) })}</Text>
             </View>
           )}
-          renderItem={({ item }) => <PaymentRow payment={item} />}
+          renderItem={({ item }) => <PaymentRow payment={item} loan={loan} />}
         />
       )}
     </>
   );
 }
 
-function PaymentRow({ payment }: { payment: Payment }) {
+function PaymentRow({ payment, loan }: { payment: Payment; loan?: Loan }) {
+  const { t } = usePrefs();
   const saved = payment.mcbuCol ?? 0;
   return (
     <View className="bg-white rounded-2xl p-4 shadow-sm">
       <View className="flex-row justify-between items-center">
         <View className="flex-1 pr-3">
           <Text className="text-gray-900 text-lg font-semibold">{formatDate(payment.dateAdded, "weekday")}</Text>
-          {payment.mispayment && <Text className="text-red-700 text-base font-semibold">Missed payment</Text>}
-          {payment.latePayment && !payment.mispayment && (
-            <Text className="text-amber-800 text-base font-semibold">Late payment</Text>
+          {!!payment.mispayment && <Text className="text-red-700 text-base font-semibold">{t("pay.missed")}</Text>}
+          {!!payment.latePayment && !payment.mispayment && (
+            <Text className="text-amber-800 text-base font-semibold">{t("pay.late")}</Text>
           )}
-          {payment.fullPayment && <Text className="text-green-800 text-base font-semibold">Loan fully paid</Text>}
-          {payment.remarks?.label && <Text className="text-gray-700 text-base">{payment.remarks.label}</Text>}
+          {!!payment.fullPayment && <Text className="text-green-800 text-base font-semibold">{t("pay.fullyPaid")}</Text>}
+          {!!payment.remarks?.label && <Text className="text-gray-700 text-base">{payment.remarks.label}</Text>}
         </View>
         <Text className="text-gray-900 text-xl font-bold">{peso(payment.paymentCollection)}</Text>
       </View>
 
+      <Pressable
+        onPress={() => void shareText(receiptText(payment, loan))}
+        accessibilityRole="button"
+        className="min-h-[48px] flex-row items-center gap-2 mt-2"
+      >
+        <Ionicons name="share-outline" size={22} color="#0c5bb8" />
+        <Text className="text-brand-700 text-base font-semibold">{t("pay.share")}</Text>
+      </Pressable>
+
       {(saved > 0 || payment.loanBalance != null) && (
         <View className="flex-row justify-between mt-3 pt-3 border-t border-gray-100">
-          {saved > 0 ? <Text className="text-gray-700 text-base">Saved: {peso(saved)}</Text> : <View />}
+          {saved > 0 ? <Text className="text-gray-700 text-base">{t("pay.saved", { a: peso(saved) })}</Text> : <View />}
           {payment.loanBalance != null && (
-            <Text className="text-gray-700 text-base">Balance after: {peso(payment.loanBalance)}</Text>
+            <Text className="text-gray-700 text-base">{t("pay.balanceAfter", { a: peso(payment.loanBalance) })}</Text>
           )}
         </View>
       )}
