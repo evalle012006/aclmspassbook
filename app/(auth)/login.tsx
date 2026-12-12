@@ -3,6 +3,8 @@ import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/services/api";
 import { getAuthConfig, loginWithPassword, requestOtp } from "@/services/auth-service";
 import { getLastIdentifier, setLastIdentifier } from "@/services/auth-storage";
+import { showDebugOtp } from "@/utils/debug";
+import { isValidIdentifier, MAX_IDENTIFIER_LENGTH, normalizePhMobile } from "@/utils/validation";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
@@ -47,13 +49,23 @@ function PasswordLoginForm() {
       setError("Enter your ID/phone number and password.");
       return;
     }
+    if (!isValidIdentifier(identifier)) {
+      setError("Enter a valid phone number or government ID number.");
+      return;
+    }
+    if (password.length > 256) {
+      setError("Incorrect ID/phone number or password.");
+      return;
+    }
 
     setIsLoggingIn(true);
     try {
       const result = await loginWithPassword({ identifier: identifier.trim(), password });
 
       if (result.success && result.token && result.refreshToken && result.clientId) {
-        await signIn(result.token, result.refreshToken, result.clientId);
+        await signIn(result.token, result.refreshToken, result.clientId, {
+          mustChangePassword: result.mustChangePassword === true,
+        });
         await setLastIdentifier(identifier.trim());
 
         // A staff-generated password (activation or reset) must be changed
@@ -102,6 +114,7 @@ function PasswordLoginForm() {
           <TextInput
             value={identifier}
             onChangeText={setIdentifier}
+            maxLength={MAX_IDENTIFIER_LENGTH}
             placeholder="09XX XXX XXXX or ID number"
             placeholderTextColor="#6b7280"
             autoCapitalize="none"
@@ -175,19 +188,20 @@ function OtpLoginForm() {
     setError(null);
     setInfoMessage(null);
 
-    if (contactNumber.replace(/\D/g, "").length < 10) {
-      setError("Please enter your 11-digit mobile number.");
+    const normalized = normalizePhMobile(contactNumber);
+    if (!normalized) {
+      setError("Please enter your 11-digit mobile number (09XX XXX XXXX).");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const result = await requestOtp({ contactNumber });
+      const result = await requestOtp({ contactNumber: normalized });
 
       if (result.success) {
         router.push({
           pathname: "/(auth)/verify-otp",
-          params: { contactNumber, flow: result.flow ?? "login", ...(result.debugCode && { debugCode: result.debugCode }) },
+          params: { contactNumber: normalized, flow: result.flow ?? "login", ...(showDebugOtp(result.debugCode) && { debugCode: result.debugCode }) },
         });
         return;
       }
@@ -197,7 +211,7 @@ function OtpLoginForm() {
           setInfoMessage("We couldn't find an account for this number. Please visit your branch for help.");
           break;
         case "DISAMBIGUATION_REQUIRED":
-          router.push({ pathname: "/(auth)/disambiguate", params: { contactNumber } });
+          router.push({ pathname: "/(auth)/disambiguate", params: { contactNumber: normalized } });
           break;
         case "STAFF_ACTIVATION_REQUIRED":
           setInfoMessage("We couldn't verify your identity automatically. Please visit your branch to activate mobile access.");
@@ -234,6 +248,7 @@ function OtpLoginForm() {
           <TextInput
             value={contactNumber}
             onChangeText={setContactNumber}
+            maxLength={16}
             placeholder="09XX XXX XXXX"
             placeholderTextColor="#6b7280"
             keyboardType="phone-pad"

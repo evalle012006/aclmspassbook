@@ -25,6 +25,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { isSignedIn, justSignedIn, consumeJustSignedIn, signOut, signIn } = useAuth();
 
   const [isLocked, setIsLocked] = useState(false);
+  // True until the cold-start biometric check has decided whether to lock.
+  // Without it, the signed-in screens (balances, ID details) rendered — and
+  // fired their data requests — for the moment between mount and the lock
+  // coming up, which is visible and screenshot-able.
+  const [isChecking, setIsChecking] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [failedAttempts, setFailedAttempts] = useState(0);
 
@@ -46,8 +51,14 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const suppressNextForegroundCheck = useRef(false);
 
   const checkAvailability = useCallback(async () => {
-    const [available, preferenceOn] = await Promise.all([isBiometricAvailable(), getBiometricPreference()]);
-    return available && preferenceOn;
+    try {
+      const [available, preferenceOn] = await Promise.all([isBiometricAvailable(), getBiometricPreference()]);
+      return available && preferenceOn;
+    } catch {
+      // Same outcome as a device without biometrics: no lock. This gate is a
+      // convenience lock on top of an authenticated session, not the login.
+      return false;
+    }
   }, []);
 
   const lockScreen = useCallback(async () => {
@@ -64,7 +75,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     suppressNextForegroundCheck.current = true;
     const timeoutId = setTimeout(() => { suppressNextForegroundCheck.current = false; }, 3000);
     try {
-      const success = await promptBiometric("Unlock AmberCash");
+      const success = await promptBiometric("Unlock AmberCash").catch(() => false);
       if (success) {
         setIsLocked(false);
         return;
@@ -81,6 +92,13 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     } finally {
       setIsAuthenticating(false);
       clearTimeout(timeoutId);
+      // The sheet's own inactive→active event arrives right around now. If it
+      // never comes (common on Android), the flag must not stay set: it would
+      // silently skip the lock the next time the user really leaves and
+      // returns to the app. Give the event a short window, then disarm.
+      setTimeout(() => {
+        suppressNextForegroundCheck.current = false;
+      }, 1500);
     }
   }, []);
 
@@ -98,7 +116,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         // re-authentication, not just a local unlock, which is appropriate
         // since they're proving identity via password rather than the
         // device's own biometric sensor.
-        await signIn(result.token, result.refreshToken, result.clientId);
+        await signIn(result.token, result.refreshToken, result.clientId, {
+          mustChangePassword: result.mustChangePassword === true,
+        });
         setIsLocked(false);
         setFallbackPassword("");
         return;
@@ -117,16 +137,28 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 
   // Cold start / initial mount with an already-valid session.
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isSignedIn) {
+      setIsLocked(false);
+      setIsChecking(true); // re-arm for the next session
+      return;
+    }
 
+    let cancelled = false;
     (async () => {
-      if (justSignedIn) {
-        consumeJustSignedIn();
-        return; // just proved identity moments ago — don't also demand biometric
+      try {
+        if (justSignedIn) {
+          consumeJustSignedIn();
+          return; // just proved identity moments ago — don't also demand biometric
+        }
+        const usable = await checkAvailability();
+        if (usable && !cancelled) await lockScreen();
+      } finally {
+        if (!cancelled) setIsChecking(false);
       }
-      const usable = await checkAvailability();
-      if (usable) await lockScreen();
     })();
+    return () => {
+      cancelled = true;
+    };
     // Deliberately only on isSignedIn transitioning true / mount — re-running
     // this on every justSignedIn change would re-lock right after consuming it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,7 +169,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     if (!isSignedIn) return;
 
     const subscription = AppState.addEventListener("change", async (nextState: AppStateStatus) => {
-      const cameToForeground = (appState.current ?? "active").match(/inactive|background/) && nextState === "active";
+      const previous = typeof appState.current === "string" ? appState.current : "active";
+      const cameToForeground = /inactive|background/.test(previous) && nextState === "active";
       appState.current = nextState;
 
       if (cameToForeground) {
@@ -156,7 +189,19 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     return () => subscription.remove();
   }, [isSignedIn, checkAvailability, lockScreen]);
 
-  if (!isSignedIn || !isLocked) {
+  if (!isSignedIn) {
+    return <>{children}</>;
+  }
+
+  if (isChecking) {
+    return (
+      <View testID="app-lock-checking" className="flex-1 bg-white items-center justify-center">
+        <ActivityIndicator color="#0f6fde" />
+      </View>
+    );
+  }
+
+  if (!isLocked) {
     return <>{children}</>;
   }
 

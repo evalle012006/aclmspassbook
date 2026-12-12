@@ -1,7 +1,8 @@
 import { setBiometricPreference } from "@/services/auth-storage";
 import { isBiometricAvailable, promptBiometric } from "@/services/biometric-service";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { useAuth } from "@/context/AuthContext";
+import { Redirect, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Text } from "@/components/AppText";
@@ -10,6 +11,7 @@ export default function SetupBiometricScreen() {
   const [checking, setChecking] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isSignedIn, isLoading } = useAuth();
 
   useEffect(() => {
     (async () => {
@@ -53,6 +55,10 @@ export default function SetupBiometricScreen() {
     // it off.
     await setBiometricPreference(false);
     router.replace("/(app)/(tabs)/home");
+  }
+
+  if (!isLoading && !isSignedIn) {
+    return <Redirect href="/(auth)/login" />;
   }
 
   if (checking) {

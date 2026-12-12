@@ -3,6 +3,14 @@ import React, { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import { api } from "@/services/api";
 import { compareVersions } from "@/utils/version";
+import { hostOf, isSafeExternalUrl } from "@/utils/validation";
+
+// The update link comes from the API. Only store links (or our own web
+// origin) are ever opened — see isSafeExternalUrl.
+const webAppHost = hostOf(Constants.expoConfig?.extra?.webAppOrigin as string | undefined);
+export function safeUpdateUrl(url: unknown): string | null {
+  return isSafeExternalUrl(url, webAppHost ? [webAppHost] : []) ? url : null;
+}
 
 type VersionInfo = {
   minVersion?: string | null;
@@ -23,7 +31,14 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     api
       .get("/app-version", { params: { platform: Platform.OS }, timeout: 6000 })
       .then((res) => {
-        if (alive && res.data) setInfo((res.data.data ?? res.data) as VersionInfo);
+        if (!alive || !res.data || typeof res.data !== "object") return;
+        const raw = (res.data.data ?? res.data) as VersionInfo;
+        setInfo({
+          minVersion: typeof raw.minVersion === "string" ? raw.minVersion : null,
+          latestVersion: typeof raw.latestVersion === "string" ? raw.latestVersion : null,
+          updateUrl: safeUpdateUrl(raw.updateUrl),
+          message: typeof raw.message === "string" ? raw.message.slice(0, 500) : null,
+        });
       })
       .catch(() => {});
     return () => {
@@ -34,7 +49,8 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
   const mustUpdate = !!info?.minVersion && compareVersions(current, info.minVersion) < 0;
   const canUpdate = !!info?.latestVersion && compareVersions(current, info.latestVersion) < 0;
   const openStore = () => {
-    if (info?.updateUrl) void Linking.openURL(info.updateUrl);
+    const url = safeUpdateUrl(info?.updateUrl);
+    if (url) void Linking.openURL(url).catch(() => {});
   };
 
   if (mustUpdate) {

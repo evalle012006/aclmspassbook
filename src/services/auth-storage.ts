@@ -46,8 +46,21 @@ const BIOMETRIC_PREF_KEY = "ambercash_biometric_enabled";
 // per-device so the biometric-lock's "use password instead" fallback can
 // pre-fill it instead of asking again.
 const LAST_IDENTIFIER_KEY = "ambercash_last_identifier";
+// Set when the server reports mustChangePassword at login (a staff-issued
+// temporary password). Persisted, not just held in memory, so killing the app
+// on the change-password screen and reopening it can't skip the change.
+const MUST_CHANGE_PASSWORD_KEY = "ambercash_must_change_password";
+
+// Bumped on every sign-out. A token refresh that started before a sign-out
+// checks this before writing, so a slow refresh response can't put tokens
+// back into storage after the user has signed out.
+let sessionGeneration = 0;
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
 
 export async function setToken(token: string, clientId: string) {
+  sessionGeneration += 1; // a new session: any refresh from the old one must not land
   await setItem(TOKEN_KEY, token);
   await setItem(CLIENT_ID_KEY, clientId);
 }
@@ -75,9 +88,11 @@ export async function getStoredClientId(): Promise<string | null> {
 }
 
 export async function clearToken() {
+  sessionGeneration += 1;
   await deleteItem(TOKEN_KEY);
   await deleteItem(REFRESH_TOKEN_KEY);
   await deleteItem(CLIENT_ID_KEY);
+  await deleteItem(MUST_CHANGE_PASSWORD_KEY);
   // Deliberately NOT clearing the biometric preference here — it's a
   // per-device setting, not part of the session. A signed-out-then-back-in
   // client on the same phone shouldn't have to re-opt-in.
@@ -94,6 +109,18 @@ export async function getBiometricPreference(): Promise<boolean> {
 
 export async function setBiometricPreference(enabled: boolean) {
   await setItem(BIOMETRIC_PREF_KEY, enabled ? "true" : "false");
+}
+
+export async function setMustChangePassword(required: boolean) {
+  if (required) {
+    await setItem(MUST_CHANGE_PASSWORD_KEY, "true");
+  } else {
+    await deleteItem(MUST_CHANGE_PASSWORD_KEY);
+  }
+}
+
+export async function getMustChangePassword(): Promise<boolean> {
+  return (await getItem(MUST_CHANGE_PASSWORD_KEY)) === "true";
 }
 
 export async function setLastIdentifier(identifier: string) {

@@ -189,3 +189,34 @@ export interface SetPasswordResponse {
   code?: "INCORRECT_CURRENT_PASSWORD";
   message?: string;
 }
+
+// Group leader collection (GET /group-collection/members, POST /group-collection/submit)
+export interface GroupCollectionPayload {
+  paymentCollection: number;
+  mcbuCol: number;
+  csfCollection: number;
+}
+
+export interface GroupCollectionMember {
+  clientId: string;
+  fullName: string;
+  isLeader: boolean;
+  activeLoan?: number;
+  loanBalance?: number;
+  entry: {
+    status: "pending" | "merged" | string;
+    referenceCode: string;
+    payload: GroupCollectionPayload;
+    editable: boolean;
+    submittedByOffice: boolean;
+  } | null;
+}
+
+export interface GroupCollectionData {
+  group: { name?: string; occurence?: "daily" | "weekly"; day?: string };
+  collectionDate: string;
+  dayValidity: { allowed: boolean; reason?: string };
+  csfAllowed: boolean;
+  limits: { minMcbuPerInstallment: number; minCsfCollection: number };
+  members: GroupCollectionMember[];
+}

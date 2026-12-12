@@ -1,8 +1,11 @@
 import { ErrorBanner } from "@/components/StatusViews";
 import { getErrorMessage } from "@/services/api";
 import { setPassword as setPasswordRequest } from "@/services/auth-service";
-import { Stack, router } from "expo-router";
-import { useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { getLastIdentifier } from "@/services/auth-storage";
+import { validateNewPassword } from "@/utils/validation";
+import { Redirect, Stack, router } from "expo-router";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { Text } from "@/components/AppText";
 
@@ -17,6 +20,12 @@ export default function ForceChangePasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [identifier, setIdentifier] = useState<string | null>(null);
+  const { isSignedIn, isLoading, markPasswordChanged, signOut } = useAuth();
+
+  useEffect(() => {
+    getLastIdentifier().then(setIdentifier).catch(() => {});
+  }, []);
 
   async function handleSubmit() {
     setError(null);
@@ -25,16 +34,9 @@ export default function ForceChangePasswordScreen() {
       setError("Enter the temporary password you just used to log in.");
       return;
     }
-    if (newPassword.length < 6) {
-      setError("New password must be at least 6 characters.");
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setError("Choose a different password than the temporary one.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("Passwords don't match.");
+    const problem = validateNewPassword({ newPassword, confirmPassword, currentPassword, identifier });
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -43,6 +45,10 @@ export default function ForceChangePasswordScreen() {
       const result = await setPasswordRequest({ currentPassword, newPassword });
 
       if (result.success) {
+        await markPasswordChanged();
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
         router.replace("/(auth)/setup-biometric");
         return;
       }
@@ -53,6 +59,12 @@ export default function ForceChangePasswordScreen() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  // Only meaningful inside a signed-in session; a deep link here while
+  // signed out goes to login instead of showing a form that can't work.
+  if (!isLoading && !isSignedIn) {
+    return <Redirect href="/(auth)/login" />;
   }
 
   return (
@@ -82,7 +94,7 @@ export default function ForceChangePasswordScreen() {
       <TextInput
         value={newPassword}
         onChangeText={setNewPassword}
-        placeholder="At least 6 characters"
+        placeholder="At least 8 characters"
         secureTextEntry
         className="border border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-4"
       />
@@ -104,6 +116,11 @@ export default function ForceChangePasswordScreen() {
         className="bg-brand-500 rounded-xl py-4 items-center mt-6 disabled:opacity-60"
       >
         {isSubmitting ? <ActivityIndicator color="white" /> : <Text className="text-white font-semibold text-base">Continue</Text>}
+      </Pressable>
+
+      {/* The only way out besides changing the password. */}
+      <Pressable onPress={() => signOut()} className="items-center mt-5">
+        <Text className="text-gray-600 font-medium">Sign out</Text>
       </Pressable>
     </View>
   );

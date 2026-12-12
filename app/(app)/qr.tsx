@@ -35,7 +35,7 @@ export default function QrScreen() {
   // this URL is opened by staff in the LMS web app, not hit by this mobile
   // app itself.
   const webAppOrigin = Constants.expoConfig?.extra?.webAppOrigin as string;
-  const qrValue = `${webAppOrigin}/transactions/cash-collection/qr-collect/${profile.qrToken}`;
+  const qrValue = `${webAppOrigin}/transactions/cash-collection/qr-collect/${encodeURIComponent(profile.qrToken)}`;
 
   async function handleDownload() {
     if (!profile?.qrToken) {
@@ -60,7 +60,10 @@ export default function QrScreen() {
         qrRef.current.toDataURL((data: string) => resolve(data));
       });
 
-      const fileUri = `${FileSystem.cacheDirectory}ambercash-qr-${clientId}.png`;
+      // clientId comes from our own API, but it still goes into a file path,
+      // so keep only safe characters (no "../" path traversal).
+      const safeId = String(clientId ?? "me").replace(/[^A-Za-z0-9_-]/g, "");
+      const fileUri = `${FileSystem.cacheDirectory}ambercash-qr-${safeId}.png`;
       await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
 
       // Opens the OS share sheet — "Save Image" (iOS) / "Save to Photos" or

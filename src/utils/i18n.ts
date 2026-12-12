@@ -120,6 +120,8 @@ export const STRINGS = {
   // More
   "more.qr": { en: "My QR Code", fil: "QR Code Ko" },
   "more.qrHint": { en: "Show this when you pay", fil: "Ipakita ito kapag magbabayad" },
+  "more.groupCollect": { en: "Group Collection", fil: "Koleksyon ng Grupo" },
+  "more.groupCollectHint": { en: "Send your group's payments to your loan officer", fil: "Ipadala sa loan officer ang bayad ng grupo" },
   "more.app": { en: "My Loan Application", fil: "Aplikasyon Ko sa Loan" },
   "more.appHint": { en: "See where your application is", fil: "Tingnan kung nasaan na ang aplikasyon" },
   "more.profile": { en: "My Profile", fil: "Profile Ko" },

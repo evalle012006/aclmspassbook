@@ -7,6 +7,7 @@ import { useLoanPayments, useLoans } from "@/hooks/useClientData";
 import { getErrorMessage } from "@/services/api";
 import type { Loan, Payment } from "@/types/api";
 import { formatDate, peso, termUnit } from "@/utils/format";
+import { isSafeRouteId } from "@/utils/validation";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,7 +37,10 @@ function groupByMonth(payments: Payment[]): MonthSection[] {
 }
 
 export default function LoanPaymentsScreen() {
-  const { loanId } = useLocalSearchParams<{ loanId: string }>();
+  const params = useLocalSearchParams<{ loanId: string }>();
+  // Deep-linkable route param: only pass a well-formed id to the API. The
+  // server also checks the loan belongs to the signed-in client.
+  const loanId = isSafeRouteId(params.loanId) ? params.loanId : undefined;
   const { data: payments, isLoading, isError, error, refetch, isRefetching } = useLoanPayments(loanId);
   const { data: loans } = useLoans();
   const { t } = usePrefs();

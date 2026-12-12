@@ -5,11 +5,13 @@ import type { Language } from "@/utils/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
+import { useClientProfile } from "@/hooks/useClientData";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/AppText";
 
 export default function MoreScreen() {
   const { signOut } = useAuth();
+  const { data: profile } = useClientProfile();
   const { t, textSize, setTextSize, language, setLanguage } = usePrefs();
 
   function confirmSignOut() {
@@ -26,6 +28,12 @@ export default function MoreScreen() {
       <Card>
         <SettingRow icon="qr-code" label={t("more.qr")} hint={t("more.qrHint")} onPress={go("/(app)/qr")} />
         <View className="h-px bg-gray-100" />
+        {profile?.groupLeader && (
+          <>
+            <SettingRow icon="people" label={t("more.groupCollect")} hint={t("more.groupCollectHint")} onPress={go("/(app)/group-collection")} />
+            <View className="h-px bg-gray-100" />
+          </>
+        )}
         <SettingRow icon="document-text" label={t("more.app")} hint={t("more.appHint")} onPress={go("/(app)/applications")} />
         <View className="h-px bg-gray-100" />
         <SettingRow icon="person" label={t("more.profile")} hint={t("more.profileHint")} onPress={go("/(app)/profile")} />

@@ -1,7 +1,9 @@
 import { ErrorBanner } from "@/components/StatusViews";
 import { getErrorMessage } from "@/services/api";
 import { requestOtp } from "@/services/auth-service";
-import { router, useLocalSearchParams } from "expo-router";
+import { showDebugOtp } from "@/utils/debug";
+import { isValidBirthdate, isValidLastName, MAX_NAME_LENGTH, normalizePhMobile } from "@/utils/validation";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { Text } from "@/components/AppText";
@@ -10,7 +12,8 @@ import { Text } from "@/components/AppText";
 // number matches more than one client record (shared household numbers
 // are common; see the backend's request-otp.js for why we don't guess).
 export default function DisambiguateScreen() {
-  const { contactNumber } = useLocalSearchParams<{ contactNumber: string }>();
+  const params = useLocalSearchParams<{ contactNumber: string }>();
+  const contactNumber = normalizePhMobile(typeof params.contactNumber === "string" ? params.contactNumber : "");
   const [lastName, setLastName] = useState("");
   const [birthdate, setBirthdate] = useState(""); // YYYY-MM-DD
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,12 +23,21 @@ export default function DisambiguateScreen() {
   async function handleContinue() {
     setError(null);
     setBlocked(null);
+    if (!contactNumber) return;
+    if (!isValidLastName(lastName)) {
+      setError("Enter your last name as it appears on file.");
+      return;
+    }
+    if (!isValidBirthdate(birthdate)) {
+      setError("Enter your birthdate as YYYY-MM-DD, for example 1990-05-20.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const result = await requestOtp({ contactNumber, lastName, birthdate });
+      const result = await requestOtp({ contactNumber, lastName: lastName.trim(), birthdate: birthdate.trim() });
 
       if (result.success) {
-        router.push({ pathname: "/(auth)/verify-otp", params: { contactNumber, flow: result.flow ?? "enrollment", ...(result.debugCode && { debugCode: result.debugCode }) } });
+        router.push({ pathname: "/(auth)/verify-otp", params: { contactNumber, flow: result.flow ?? "enrollment", ...(showDebugOtp(result.debugCode) && { debugCode: result.debugCode }) } });
         return;
       }
 
@@ -41,6 +53,10 @@ export default function DisambiguateScreen() {
     }
   }
 
+  if (!contactNumber) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
   return (
     <View className="flex-1 bg-white justify-center px-6">
       <Text className="text-2xl font-bold text-gray-900 mb-2">Confirm it's you</Text>
@@ -52,6 +68,7 @@ export default function DisambiguateScreen() {
       <TextInput
         value={lastName}
         onChangeText={setLastName}
+        maxLength={MAX_NAME_LENGTH}
         className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-4"
       />
 
@@ -59,6 +76,7 @@ export default function DisambiguateScreen() {
       <TextInput
         value={birthdate}
         onChangeText={setBirthdate}
+        maxLength={10}
         placeholder="1990-05-20"
         className="border border-gray-300 rounded-xl px-4 py-3 text-base text-gray-900 mb-2"
       />

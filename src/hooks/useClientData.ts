@@ -1,6 +1,6 @@
 import { api } from "@/services/api";
-import type { ApiResponse, CiInvestigation, ClientProfile, ClientProgram, Guarantor, LafApplication, Loan, Payment, Withdrawal } from "@/types/api";
-import { useQuery } from "@tanstack/react-query";
+import type { ApiResponse, CiInvestigation, GroupCollectionData, ClientProfile, ClientProgram, Guarantor, LafApplication, Loan, Payment, Withdrawal } from "@/types/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 // One hook per endpoint. Deliberately not a generic "useApiCall(url)" — a
 // typed hook per resource means the screen gets real autocomplete on the
@@ -158,5 +158,29 @@ export function useSavingsRules() {
       }
     },
     staleTime: 10 * 60 * 1000,
+  });
+}
+
+// Group leaders only. The server derives the group from the signed-in
+// leader, so there is no group id to pass.
+export function useGroupCollection(enabled = true) {
+  return useQuery({
+    queryKey: ["group-collection"],
+    enabled,
+    queryFn: async () => {
+      const { data } = await api.get<ApiResponse<GroupCollectionData>>("/group-collection/members");
+      return data.data as GroupCollectionData;
+    },
+  });
+}
+
+export function useSubmitGroupCollection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { clientId: string; paymentCollection: number; mcbuCol?: number; csfCollection?: number }) => {
+      const { data } = await api.post<{ success: boolean; message?: string; referenceCode?: string }>("/group-collection/submit", input);
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["group-collection"] }),
   });
 }

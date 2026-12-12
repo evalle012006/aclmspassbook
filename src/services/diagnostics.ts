@@ -17,8 +17,10 @@ export async function reportError(error: unknown, opts: { screen?: string; fatal
     sentCount += 1;
     const e = error instanceof Error ? error : new Error(String(error));
     await api.post("/diagnostics/log", {
-      message: e.message,
-      stack: e.stack,
+      // Bounded so a huge message/stack can't turn the reporter into a
+      // bandwidth or log-storage problem.
+      message: String(e.message ?? "").slice(0, 1000),
+      stack: e.stack ? String(e.stack).slice(0, 8000) : undefined,
       screen: opts.screen,
       fatal: !!opts.fatal,
       appVersion: Constants.expoConfig?.version,

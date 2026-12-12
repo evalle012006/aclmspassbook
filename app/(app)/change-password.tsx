@@ -1,8 +1,10 @@
 import { ErrorBanner } from "@/components/StatusViews";
 import { getErrorMessage } from "@/services/api";
 import { setPassword as setPasswordRequest } from "@/services/auth-service";
+import { getLastIdentifier } from "@/services/auth-storage";
+import { validateNewPassword } from "@/utils/validation";
 import { Stack, router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
 import { Text } from "@/components/AppText";
 
@@ -16,16 +18,18 @@ export default function ChangePasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [identifier, setIdentifier] = useState<string | null>(null);
+
+  useEffect(() => {
+    getLastIdentifier().then(setIdentifier).catch(() => {});
+  }, []);
 
   async function handleSubmit() {
     setError(null);
 
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("Passwords don't match.");
+    const problem = validateNewPassword({ newPassword, confirmPassword, currentPassword, identifier });
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -37,6 +41,9 @@ export default function ChangePasswordScreen() {
       });
 
       if (result.success) {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
         Alert.alert("Password updated", "You can now log in with your ID/phone number and this password.", [
           { text: "OK", onPress: () => router.back() },
         ]);
@@ -72,7 +79,7 @@ export default function ChangePasswordScreen() {
       <TextInput
         value={newPassword}
         onChangeText={setNewPassword}
-        placeholder="At least 6 characters"
+        placeholder="At least 8 characters"
         secureTextEntry
         className="border border-gray-300 rounded-2xl px-4 py-4 text-lg text-gray-900 mb-4"
       />

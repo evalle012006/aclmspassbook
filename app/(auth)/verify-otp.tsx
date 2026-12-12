@@ -3,7 +3,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useCountdown } from "@/hooks/useCountdown";
 import { getErrorMessage } from "@/services/api";
 import { requestOtp, verifyOtp } from "@/services/auth-service";
-import { router, useLocalSearchParams } from "expo-router";
+import { showDebugOtp } from "@/utils/debug";
+import { isValidOtp, normalizePhMobile } from "@/utils/validation";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { Text } from "@/components/AppText";
@@ -12,7 +14,9 @@ const RESEND_COOLDOWN_SECONDS = 300; // must match RESEND_COOLDOWN_SECONDS in th
 
 export default function VerifyOtpScreen() {
   const params = useLocalSearchParams<{ contactNumber: string; flow: string; debugCode?: string }>();
-  const { contactNumber, flow } = params;
+  const { flow } = params;
+  // Route params come from deep links too — never trust them as-is.
+  const contactNumber = normalizePhMobile(typeof params.contactNumber === "string" ? params.contactNumber : "");
   const { signIn } = useAuth();
   const { secondsLeft, start, isActive } = useCountdown();
 
@@ -24,7 +28,9 @@ export default function VerifyOtpScreen() {
   // Only ever populated when the backend's MOBILE_OTP_DEBUG_LOG is on —
   // never happens in production (see request-otp.js). Updated on resend too,
   // since a new code means the old debug value is stale/already consumed.
-  const [debugCode, setDebugCode] = useState<string | null>(params.debugCode ?? null);
+  // Also gated on a development build (showDebugOtp), so a server
+  // misconfiguration can't turn this into a login bypass in production.
+  const [debugCode, setDebugCode] = useState<string | null>(showDebugOtp(params.debugCode) ? params.debugCode : null);
 
   // A code was just sent to land on this screen — the server enforces a
   // 300s window before another send for this number succeeds, so start the
@@ -36,6 +42,11 @@ export default function VerifyOtpScreen() {
 
   async function handleVerify() {
     setError(null);
+    if (!contactNumber) return;
+    if (!isValidOtp(code)) {
+      setError("Enter the 6-digit code.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const result = await verifyOtp({ contactNumber, code });
@@ -65,13 +76,14 @@ export default function VerifyOtpScreen() {
 
   async function handleResend() {
     if (isActive) return; // guarded by the disabled button too, but never trust just the UI
+    if (!contactNumber) return;
     setError(null);
     setIsResending(true);
     try {
       const result = await requestOtp({ contactNumber });
       if (result.success) {
         start(RESEND_COOLDOWN_SECONDS);
-        setDebugCode(result.debugCode ?? null);
+        setDebugCode(showDebugOtp(result.debugCode) ? result.debugCode : null);
       } else if (result.code === "COOLDOWN_ACTIVE") {
         start(result.retryAfterSeconds ?? RESEND_COOLDOWN_SECONDS);
       } else {
@@ -88,6 +100,10 @@ export default function VerifyOtpScreen() {
     const m = Math.floor(totalSeconds / 60);
     const s = totalSeconds % 60;
     return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  if (!contactNumber) {
+    return <Redirect href="/(auth)/login" />;
   }
 
   if (locked) {
@@ -117,7 +133,7 @@ export default function VerifyOtpScreen() {
 
       <TextInput
         value={code}
-        onChangeText={setCode}
+        onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
         placeholder="000000"
         keyboardType="number-pad"
         maxLength={6}
@@ -144,7 +160,7 @@ export default function VerifyOtpScreen() {
 
       <Pressable
         onPress={handleVerify}
-        disabled={isSubmitting || code.length !== 6}
+        disabled={isSubmitting || !isValidOtp(code)}
         className="bg-brand-500 rounded-xl py-4 items-center mt-4 disabled:opacity-60"
       >
         {isSubmitting ? <ActivityIndicator color="white" /> : <Text className="text-white font-semibold text-base">Verify</Text>}
