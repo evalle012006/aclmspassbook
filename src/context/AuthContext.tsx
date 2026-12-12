@@ -1,4 +1,4 @@
-import { onUnauthorized } from "@/services/api";
+import { onPasswordChangeRequired, onUnauthorized } from "@/services/api";
 import { logout as logoutRequest } from "@/services/auth-service";
 import {
   clearToken,
@@ -76,6 +76,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       queryClient.clear();
     });
   }, [queryClient]);
+
+  // Server says a password change is still pending — persist and route there.
+  useEffect(() => {
+    onPasswordChangeRequired(() => {
+      void persistMustChangePassword(true).catch(() => {});
+      setMustChangePasswordState(true);
+    });
+    return () => onPasswordChangeRequired(null);
+  }, []);
 
   const signIn = useCallback(async (
     token: string,

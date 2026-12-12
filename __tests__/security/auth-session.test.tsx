@@ -104,6 +104,24 @@ describe("forced password change (staff-issued temporary password)", () => {
   });
 });
 
+describe("server-reported password change", () => {
+  it("a 403 PASSWORD_CHANGE_REQUIRED from the API sets and persists the flag", async () => {
+    const api = require("@/services/api");
+    const spy = jest.spyOn(api, "onPasswordChangeRequired");
+    const { result } = await mountAuth();
+    await act(async () => {
+      await result.current.signIn("a", "r", "c");
+    });
+    const listener = spy.mock.calls.map((c) => c[0]).filter(Boolean).pop() as () => void;
+    await act(async () => {
+      listener();
+    });
+    expect(result.current.mustChangePassword).toBe(true);
+    await waitFor(async () => expect(await storage.getMustChangePassword()).toBe(true));
+    spy.mockRestore();
+  });
+});
+
 describe("sign-out", () => {
   it("revokes the refresh token server-side and wipes every session secret locally", async () => {
     const { result } = await mountAuth();

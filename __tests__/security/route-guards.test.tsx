@@ -189,6 +189,15 @@ describe("OTP screens and deep-link params", () => {
     expect(mockAuth.signIn).not.toHaveBeenCalled();
   });
 
+  it("verify-otp carries the server's forced-password-change flag into the session", async () => {
+    (verifyOtp as jest.Mock).mockResolvedValue({ success: true, token: "a", refreshToken: "r", clientId: "c1", mustChangePassword: true });
+    mockParams = { contactNumber: "09171234567", flow: "login" };
+    await render(<VerifyOtpScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText("000000"), "123456");
+    await fireEvent.press(screen.getByText("Verify"));
+    await waitFor(() => expect(mockAuth.signIn).toHaveBeenCalledWith("a", "r", "c1", { mustChangePassword: true }));
+  });
+
   it("verify-otp shows the lockout screen after too many wrong codes", async () => {
     (verifyOtp as jest.Mock).mockResolvedValue({ success: false, code: "ACCOUNT_LOCKED" });
     mockParams = { contactNumber: "09171234567", flow: "login" };

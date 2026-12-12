@@ -52,7 +52,9 @@ export default function VerifyOtpScreen() {
       const result = await verifyOtp({ contactNumber, code });
 
       if (result.success && result.token && result.refreshToken && result.clientId) {
-        await signIn(result.token, result.refreshToken, result.clientId);
+        await signIn(result.token, result.refreshToken, result.clientId, {
+          mustChangePassword: result.mustChangePassword === true,
+        });
         router.replace("/(app)/(tabs)/home");
         return;
       }

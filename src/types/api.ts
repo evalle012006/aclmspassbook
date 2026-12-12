@@ -167,6 +167,9 @@ export interface VerifyOtpResponse {
   // one-time "set up a password?" prompt right after login.
   passwordLoginEnabled?: boolean;
   hasPassword?: boolean;
+  // True when the account still has a staff-issued temporary password; the
+  // server refuses all other routes until it is changed.
+  mustChangePassword?: boolean;
 }
 
 export interface AuthConfigResponse {

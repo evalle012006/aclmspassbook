@@ -107,6 +107,21 @@ export function onUnauthorized(listener: UnauthorizedListener) {
   unauthorizedListener = listener;
 }
 
+// The server refuses every route but set-password while the account still has
+// a staff-issued temporary password (403 PASSWORD_CHANGE_REQUIRED). The app
+// normally knows this from the login response, but the server is the source
+// of truth (e.g. a staff reset during a live session), so any such response
+// routes the user to the forced change screen.
+export const PASSWORD_CHANGE_REQUIRED_CODE = "PASSWORD_CHANGE_REQUIRED";
+let passwordChangeRequiredListener: (() => void) | null = null;
+export function onPasswordChangeRequired(listener: (() => void) | null) {
+  passwordChangeRequiredListener = listener;
+}
+
+// 401s that mean "your input was wrong", not "your session expired". Retrying
+// them after a refresh would just send the same wrong value again.
+const NON_SESSION_401_CODES = ["INCORRECT_CURRENT_PASSWORD", "INVALID_CREDENTIALS"];
+
 function isNonEmptyString(v: unknown): v is string {
   return typeof v === "string" && v.length > 0 && v.length < 8192;
 }
@@ -142,12 +157,20 @@ async function performRefresh(): Promise<string | null> {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    const responseCode = (error.response?.data as { code?: unknown } | undefined)?.code;
+
+    if (error.response?.status === 403 && responseCode === PASSWORD_CHANGE_REQUIRED_CODE && error.config && isApiRequest(error.config)) {
+      passwordChangeRequiredListener?.();
+      return Promise.reject(error);
+    }
+
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
 
     if (
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retried &&
+      !(typeof responseCode === "string" && NON_SESSION_401_CODES.includes(responseCode)) &&
       isApiRequest(originalRequest) &&
       !isRefreshExempt(originalRequest.url)
     ) {

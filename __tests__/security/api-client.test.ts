@@ -303,3 +303,59 @@ describe("api client: base URL and error messages", () => {
     expect(apiModule.getErrorMessage(new Error("boom"))).toBe("Something went wrong. Please try again.");
   });
 });
+
+describe("api client: server-enforced password change", () => {
+  it("routes to the forced change screen on 403 PASSWORD_CHANGE_REQUIRED, without refreshing or signing out", async () => {
+    let refreshCalls = 0;
+    const { storage, apiModule } = setup({
+      "/clients/me": () => ({ status: 403, data: { success: false, code: "PASSWORD_CHANGE_REQUIRED" } }),
+      "/auth/refresh": () => {
+        refreshCalls += 1;
+        return { status: 200 };
+      },
+    });
+    const onChange = jest.fn();
+    const onUnauthorized = jest.fn();
+    apiModule.onPasswordChangeRequired(onChange);
+    apiModule.onUnauthorized(onUnauthorized);
+    await storage.setToken("access-1", "client-1");
+    await storage.setRefreshToken("refresh-1");
+
+    await expect(apiModule.api.get("/clients/me")).rejects.toMatchObject({ response: { status: 403 } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(refreshCalls).toBe(0);
+    expect(await storage.getToken()).toBe("access-1");
+  });
+
+  it("ignores a PASSWORD_CHANGE_REQUIRED code from another host", async () => {
+    const { apiModule } = setup({
+      "https://evil.example/x": () => ({ status: 403, data: { code: "PASSWORD_CHANGE_REQUIRED" } }),
+    });
+    const onChange = jest.fn();
+    apiModule.onPasswordChangeRequired(onChange);
+    await apiModule.api.get("https://evil.example/x").catch(() => {});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh-and-retry a wrong current password on set-password", async () => {
+    let setCalls = 0;
+    let refreshCalls = 0;
+    const { storage, apiModule } = setup({
+      "/auth/set-password": () => {
+        setCalls += 1;
+        return { status: 401, data: { success: false, code: "INCORRECT_CURRENT_PASSWORD" } };
+      },
+      "/auth/refresh": () => {
+        refreshCalls += 1;
+        return { status: 200, data: { success: true, token: "a2", refreshToken: "r2" } };
+      },
+    });
+    await storage.setToken("access-1", "client-1");
+    await storage.setRefreshToken("refresh-1");
+    await expect(apiModule.api.post("/auth/set-password", { currentPassword: "x", newPassword: "y" })).rejects.toBeTruthy();
+    expect(setCalls).toBe(1);
+    expect(refreshCalls).toBe(0);
+    expect(await storage.getToken()).toBe("access-1");
+  });
+});
